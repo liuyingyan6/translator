@@ -1,0 +1,213 @@
+const startButton = document.querySelector("#start-button");
+const stopButton = document.querySelector("#stop-button");
+const floatButton = document.querySelector("#float-button");
+const clearButton = document.querySelector("#clear-button");
+const statusLabel = document.querySelector("#status");
+const statusDot = document.querySelector("#status-dot");
+const captionList = document.querySelector("#caption-list");
+const emptyState = document.querySelector("#empty-state");
+
+let capturing = false;
+let displayStream;
+let audioStream;
+let recorder;
+let segmentTimer;
+let uploadQueue = Promise.resolve();
+let floatingWindow;
+
+function setStatus(message, state) {
+  statusLabel.textContent = message;
+  statusDot.className = `status-dot ${state}`;
+}
+
+function addCaption(transcript, translation) {
+  emptyState.hidden = true;
+  const entry = document.createElement("article");
+  entry.className = "caption-entry";
+
+  const language = document.createElement("div");
+  language.className = "caption-language";
+  language.textContent = "韩语识别";
+
+  const original = document.createElement("div");
+  original.className = "caption-original";
+  original.textContent = transcript;
+
+  const translated = document.createElement("div");
+  translated.className = "caption-translation";
+  translated.textContent = translation;
+
+  entry.append(language, original, translated);
+  captionList.append(entry);
+  while (captionList.querySelectorAll(".caption-entry").length > 30) {
+    captionList.querySelector(".caption-entry").remove();
+  }
+  captionList.scrollTop = captionList.scrollHeight;
+  updateFloatingCaptions();
+}
+
+async function processAudio(blob) {
+  if (blob.size === 0) return;
+  try {
+    const response = await fetch("/api/translate-transcribe", {
+      method: "POST",
+      headers: { "Content-Type": blob.type || "audio/webm" },
+      body: blob,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+    if (result.transcript && result.translation) {
+      addCaption(result.transcript, result.translation);
+    }
+    if (capturing) setStatus("正在监听 · 韩语 → 中文", "active");
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
+
+function beginSegment() {
+  if (!capturing || !audioStream?.active) return;
+  try {
+    const segmentRecorder = new MediaRecorder(audioStream);
+    recorder = segmentRecorder;
+    segmentRecorder.addEventListener("dataavailable", (event) => {
+      if (event.data.size) {
+        uploadQueue = uploadQueue.then(() => processAudio(event.data));
+      }
+    });
+    segmentRecorder.addEventListener("stop", () => {
+      if (recorder !== segmentRecorder) return;
+      if (capturing) segmentTimer = setTimeout(beginSegment, 80);
+    }, { once: true });
+    segmentRecorder.start();
+    segmentTimer = setTimeout(() => {
+      if (segmentRecorder.state === "recording") segmentRecorder.stop();
+    }, 5000);
+  } catch (error) {
+    setStatus(`无法录制音频：${error.message}`, "error");
+    stopCapture();
+  }
+}
+
+async function startCapture() {
+  startButton.disabled = true;
+  setStatus("请在浏览器窗口中选择要分享的标签页", "");
+  try {
+    displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const audioTracks = displayStream.getAudioTracks();
+    if (!audioTracks.length) {
+      throw new Error("没有获取到标签页音频，请重新分享并勾选“分享标签页音频”。");
+    }
+    audioStream = new MediaStream(audioTracks);
+    capturing = true;
+    displayStream.getVideoTracks().forEach((track) => {
+      track.addEventListener("ended", stopCapture, { once: true });
+    });
+    audioTracks.forEach((track) => {
+      track.addEventListener("ended", stopCapture, { once: true });
+    });
+    startButton.disabled = true;
+    stopButton.disabled = false;
+    setStatus("正在监听 · 韩语 → 中文", "active");
+    beginSegment();
+  } catch (error) {
+    capturing = false;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    setStatus(error.message, "error");
+  }
+}
+
+function stopCapture() {
+  capturing = false;
+  clearTimeout(segmentTimer);
+  if (recorder?.state === "recording") recorder.stop();
+  displayStream?.getTracks().forEach((track) => track.stop());
+  audioStream?.getTracks().forEach((track) => track.stop());
+  displayStream = undefined;
+  audioStream = undefined;
+  recorder = undefined;
+  startButton.disabled = false;
+  stopButton.disabled = true;
+  if (statusDot.classList.contains("active")) setStatus("监听已停止", "ready");
+}
+
+function updateFloatingCaptions() {
+  if (!floatingWindow || floatingWindow.closed) return;
+  const container = floatingWindow.document.querySelector("#float-captions");
+  if (!container) return;
+  const entries = [...captionList.querySelectorAll(".caption-entry")].slice(-4);
+  container.replaceChildren(...entries.map((entry) => {
+    const card = floatingWindow.document.createElement("article");
+    card.className = "float-caption";
+    const original = floatingWindow.document.createElement("div");
+    original.className = "float-original";
+    original.textContent = entry.querySelector(".caption-original").textContent;
+    const translation = floatingWindow.document.createElement("div");
+    translation.className = "float-translation";
+    translation.textContent = entry.querySelector(".caption-translation").textContent;
+    card.append(original, translation);
+    return card;
+  }));
+}
+
+async function openFloatingWindow() {
+  if (!("documentPictureInPicture" in window)) {
+    setStatus("当前浏览器不支持字幕浮窗，请使用最新版 Chrome 或 Edge。", "error");
+    return;
+  }
+  if (floatingWindow && !floatingWindow.closed) {
+    floatingWindow.focus();
+    return;
+  }
+  try {
+    floatingWindow = await window.documentPictureInPicture.requestWindow({ width: 430, height: 230 });
+    floatingWindow.document.body.innerHTML = `
+      <header class="float-header"><span class="float-dot"></span><span>韩语 → 中文</span><span class="float-drag">拖动此处移动</span></header>
+      <main class="float-captions" id="float-captions"><p class="float-empty">等待字幕…</p></main>
+    `;
+    const style = floatingWindow.document.createElement("style");
+    style.textContent = `
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 13px 16px 10px; background: rgba(12, 16, 29, .94); color: #f4f5ff; font: 14px/1.5 system-ui, sans-serif; }
+      .float-header { display: flex; align-items: center; gap: 8px; padding-bottom: 9px; color: #dadcf0; font-size: 11px; font-weight: 650; cursor: move; }
+      .float-dot { width: 7px; height: 7px; border-radius: 50%; background: #8279ff; }
+      .float-drag { margin-left: auto; color: #737c96; font-size: 10px; font-weight: 400; }
+      .float-captions { overflow: auto; max-height: 176px; }
+      .float-caption { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.1); }
+      .float-original { color: #a7aec4; font-size: 11px; }
+      .float-translation { margin-top: 3px; color: #fff; font-size: 17px; font-weight: 550; }
+      .float-empty { color: #8a91a8; font-size: 12px; }
+    `;
+    floatingWindow.document.head.append(style);
+    floatingWindow.addEventListener("pagehide", () => {
+      floatingWindow = undefined;
+      floatButton.textContent = "打开字幕浮窗";
+    }, { once: true });
+    floatButton.textContent = "浮窗已打开";
+    updateFloatingCaptions();
+  } catch (error) {
+    setStatus(`无法打开字幕浮窗：${error.message}`, "error");
+  }
+}
+
+startButton.addEventListener("click", startCapture);
+stopButton.addEventListener("click", stopCapture);
+floatButton.addEventListener("click", openFloatingWindow);
+clearButton.addEventListener("click", () => {
+  captionList.replaceChildren(emptyState);
+  emptyState.hidden = false;
+  updateFloatingCaptions();
+});
+
+fetch("/api/config")
+  .then((response) => response.json())
+  .then(({ configured }) => {
+    if (configured) {
+      startButton.disabled = false;
+      setStatus("API 已就绪，可以开始监听", "ready");
+    } else {
+      setStatus("请先配置 Groq API Key（见 README）", "error");
+    }
+  })
+  .catch((error) => setStatus(`无法连接本地服务：${error.message}`, "error"));
