@@ -8,6 +8,7 @@ const statusDot = document.querySelector("#status-dot");
 const captionList = document.querySelector("#caption-list");
 const emptyState = document.querySelector("#empty-state");
 const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+const segmentDurationMs = 3500;
 
 let capturing = false;
 let displayStream;
@@ -169,7 +170,7 @@ function beginSegment() {
     segmentRecorder.start();
     segmentTimer = setTimeout(() => {
       if (segmentRecorder.state === "recording") segmentRecorder.stop();
-    }, 5000);
+    }, segmentDurationMs);
   } catch (error) {
     setStatus(`无法录制音频：${error.message}`, "error");
     stopCapture();
