@@ -23,7 +23,7 @@ npm start
 
 ## 部署
 
-仓库通过 GitHub Pages 自动发布 `public/` 目录。推送到 `main` 分支后，GitHub Actions 会部署到：
+首次部署前，在仓库的 **Settings → Pages → Build and deployment** 中把 Source 设为 **GitHub Actions**，然后在 Actions 页面重新运行 `Deploy GitHub Pages` 工作流。之后推送到 `main` 分支会自动发布 `public/` 目录：
 
 `https://liuyingyan6.github.io/translator/`
 
