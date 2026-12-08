@@ -246,6 +246,7 @@ function updateFloatingCaptions() {
     card.append(original, translation);
     return card;
   }));
+  container.scrollTop = container.scrollHeight;
 }
 
 async function openFloatingWindow() {
@@ -260,16 +261,15 @@ async function openFloatingWindow() {
   try {
     floatingWindow = await window.documentPictureInPicture.requestWindow({ width: 430, height: 230 });
     floatingWindow.document.body.innerHTML = `
-      <header class="float-header"><span class="float-dot"></span><span>韩语 → 中文</span><span class="float-drag">拖动此处移动</span></header>
+      <header class="float-header"><span class="float-dot"></span><span>韩语 → 中文</span></header>
       <main class="float-captions" id="float-captions"><p class="float-empty">等待字幕…</p></main>
     `;
     const style = floatingWindow.document.createElement("style");
     style.textContent = `
       * { box-sizing: border-box; }
       body { margin: 0; padding: 13px 16px 10px; background: rgba(12, 16, 29, .94); color: #f4f5ff; font: 14px/1.5 system-ui, sans-serif; }
-      .float-header { display: flex; align-items: center; gap: 8px; padding-bottom: 9px; color: #dadcf0; font-size: 11px; font-weight: 650; cursor: move; }
+      .float-header { display: flex; align-items: center; gap: 8px; padding-bottom: 9px; color: #dadcf0; font-size: 11px; font-weight: 650; }
       .float-dot { width: 7px; height: 7px; border-radius: 50%; background: #8279ff; }
-      .float-drag { margin-left: auto; color: #737c96; font-size: 10px; font-weight: 400; }
       .float-captions { overflow: auto; max-height: 176px; }
       .float-caption { padding: 8px 0; border-top: 1px solid rgba(255,255,255,.1); }
       .float-original { color: #a7aec4; font-size: 11px; }
