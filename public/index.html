@@ -17,6 +17,15 @@
       <section class="setup" aria-label="翻译设置">
         <label for="api-key">Gemini API Key</label>
         <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴你自己的 API Key">
+        <div class="realtime-control">
+          <label for="segment-duration">实时度</label>
+          <select id="segment-duration">
+            <option value="2000">快速 · 2 秒</option>
+            <option value="3500" selected>平衡 · 3.5 秒</option>
+            <option value="5000">稳定 · 5 秒</option>
+          </select>
+        </div>
+        <p class="setting-hint">越快请求越频繁；免费额度可能更早用完，短片段也更容易断句。</p>
         <div class="controls">
           <button class="primary" id="start-button" type="button" disabled>开始监听</button>
           <button id="stop-button" type="button" disabled>停止</button>

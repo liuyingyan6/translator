@@ -6,8 +6,9 @@
 
 1. 从 [Google AI Studio](https://aistudio.google.com/apikey) 创建自己的 Gemini API Key。
 2. 打开网站，在页面输入自己的 Key。
-3. 点击“开始监听”，选择 YouTube 标签页并勾选“分享标签页音频”。
-4. 需要浮窗时点击“字幕浮窗”。
+3. 选择“实时度”（2 秒、3.5 秒或 5 秒）。
+4. 点击“开始监听”，选择 YouTube 标签页并勾选“分享标签页音频”。
+5. 需要浮窗时点击“字幕浮窗”。
 
 每位访客使用自己的 API Key 和 Google 配额；网站不提供共享 Key。Key 仅保留在当前页面内存，不会发送给或保存到网站服务器；音频和 Key 从浏览器直接发送至 Google Gemini API。免费层有使用限制，提交内容也可能用于改进 Google 产品；额度和条款以 Google 为准。
 

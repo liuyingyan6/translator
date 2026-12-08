@@ -3,12 +3,12 @@ const stopButton = document.querySelector("#stop-button");
 const floatButton = document.querySelector("#float-button");
 const clearButton = document.querySelector("#clear-button");
 const apiKeyInput = document.querySelector("#api-key");
+const segmentDurationSelect = document.querySelector("#segment-duration");
 const statusLabel = document.querySelector("#status");
 const statusDot = document.querySelector("#status-dot");
 const captionList = document.querySelector("#caption-list");
 const emptyState = document.querySelector("#empty-state");
 const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-const segmentDurationMs = 3500;
 
 let capturing = false;
 let displayStream;
@@ -170,7 +170,7 @@ function beginSegment() {
     segmentRecorder.start();
     segmentTimer = setTimeout(() => {
       if (segmentRecorder.state === "recording") segmentRecorder.stop();
-    }, segmentDurationMs);
+    }, Number(segmentDurationSelect.value));
   } catch (error) {
     setStatus(`无法录制音频：${error.message}`, "error");
     stopCapture();
@@ -297,6 +297,11 @@ apiKeyInput.addEventListener("input", () => {
   if (!capturing) {
     setStatus(apiKeyInput.value.trim() ? "API Key 已填写" : "请粘贴 Gemini API Key", apiKeyInput.value.trim() ? "ready" : "");
   }
+});
+segmentDurationSelect.addEventListener("change", () => {
+  if (!capturing) return;
+  const durationSeconds = Number(segmentDurationSelect.value) / 1000;
+  setStatus(`实时度设为 ${durationSeconds} 秒，下一段生效`, "active");
 });
 clearButton.addEventListener("click", () => {
   captionList.replaceChildren(emptyState);

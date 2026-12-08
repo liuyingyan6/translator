@@ -68,6 +68,35 @@ h1 {
   color: #737b93;
 }
 
+.realtime-control {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.realtime-control label {
+  margin: 0;
+}
+
+.realtime-control select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .15);
+  border-radius: 8px;
+  background: #141a2c;
+  color: #f5f7ff;
+  font-size: 12px;
+}
+
+.setting-hint {
+  margin: 6px 0 0 80px;
+  color: #737b93;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
