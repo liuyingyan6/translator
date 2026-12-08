@@ -69,14 +69,14 @@ function readRequestBody(request, limit) {
 }
 
 async function transcribeAndTranslate(request, response) {
-  if (!process.env.GROQ_API_KEY) {
-    sendJson(response, 503, { error: "Set GROQ_API_KEY in .env and restart the app." });
+  if (!process.env.GEMINI_API_KEY) {
+    sendJson(response, 503, { error: "Set GEMINI_API_KEY in .env and restart the app." });
     return;
   }
 
   const contentType = request.headers["content-type"] || "audio/webm";
-  if (!contentType.startsWith("audio/")) {
-    sendJson(response, 415, { error: "Expected an audio segment." });
+  if (!contentType.startsWith("audio/wav")) {
+    sendJson(response, 415, { error: "Expected a WAV audio segment." });
     return;
   }
 
@@ -86,72 +86,83 @@ async function transcribeAndTranslate(request, response) {
     return;
   }
 
-  const form = new FormData();
-  form.append("file", new Blob([audio], { type: contentType }), "segment.webm");
-  form.append("model", "whisper-large-v3-turbo");
-  form.append("language", "ko");
-  form.append("response_format", "json");
-
-  const transcriptionResponse = await fetch(
-    "https://api.groq.com/openai/v1/audio/transcriptions",
+  const prompt = [
+    "Listen to this short audio segment. Transcribe the Korean speech accurately and translate it into natural Simplified Chinese.",
+    "Return only a JSON object with string fields transcript and translation.",
+    "If there is no intelligible Korean speech, return empty strings for both fields.",
+  ].join(" ");
+  const geminiResponse = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
     {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-      body: form,
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType: "audio/wav",
+                data: audio.toString("base64"),
+              },
+            },
+          ],
+        }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              transcript: { type: "STRING" },
+              translation: { type: "STRING" },
+            },
+            required: ["transcript", "translation"],
+          },
+        },
+      }),
       signal: AbortSignal.timeout(60000),
     },
   );
-  const transcriptionBody = await transcriptionResponse.text();
-  if (!transcriptionResponse.ok) {
-    let message = transcriptionBody;
-    try {
-      message = JSON.parse(transcriptionBody).error?.message || transcriptionBody;
-    } catch {}
-    sendJson(response, 502, { error: `Speech recognition failed: ${message}` });
-    return;
-  }
-
-  let transcript;
+  const responseBody = await geminiResponse.text();
+  let result;
   try {
-    transcript = JSON.parse(transcriptionBody).text?.trim();
+    result = JSON.parse(responseBody);
   } catch {
-    sendJson(response, 502, { error: "Speech recognition returned an invalid response." });
+    sendJson(response, 502, { error: "Gemini returned an invalid response." });
     return;
   }
-  if (!transcript) {
-    sendJson(response, 200, { transcript: "", translation: "" });
-    return;
-  }
-  if (transcript.length > 500) {
-    sendJson(response, 422, { error: "Transcript is too long to translate in one request." });
+  if (!geminiResponse.ok) {
+    sendJson(response, 502, { error: result.error?.message || "Gemini request failed." });
     return;
   }
 
-  const translationUrl = new URL("https://api.mymemory.translated.net/get");
-  translationUrl.searchParams.set("q", transcript);
-  translationUrl.searchParams.set("langpair", "ko|zh-CN");
-  const translationResponse = await fetch(translationUrl, {
-    signal: AbortSignal.timeout(30000),
-  });
-  const translationBody = await translationResponse.text();
-  if (!translationResponse.ok) {
-    sendJson(response, 502, { error: `Translation failed: ${translationBody}` });
+  const generatedText = result.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text || "")
+    .join("")
+    .trim();
+  if (!generatedText) {
+    sendJson(response, 502, { error: "Gemini returned no transcription." });
     return;
   }
-
-  let translation;
+  let captions;
   try {
-    const result = JSON.parse(translationBody);
-    if (result.responseStatus !== 200 || !result.responseData?.translatedText) {
-      throw new Error(result.responseDetails || "Translation service returned no translation.");
-    }
-    translation = result.responseData.translatedText;
+    captions = JSON.parse(generatedText);
   } catch (error) {
-    sendJson(response, 502, { error: `Translation failed: ${error.message}` });
+    sendJson(response, 502, { error: `Gemini returned invalid caption data: ${error.message}` });
     return;
   }
 
-  sendJson(response, 200, { transcript, translation });
+  if (typeof captions.transcript !== "string" || typeof captions.translation !== "string") {
+    sendJson(response, 502, { error: "Gemini returned captions in an unexpected format." });
+    return;
+  }
+  sendJson(response, 200, {
+    transcript: captions.transcript.trim(),
+    translation: captions.translation.trim(),
+  });
 }
 
 function serveStatic(request, response, pathname) {
@@ -186,7 +197,7 @@ function serveStatic(request, response, pathname) {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   if (request.method === "GET" && url.pathname === "/api/config") {
-    sendJson(response, 200, { configured: Boolean(process.env.GROQ_API_KEY) });
+    sendJson(response, 200, { configured: Boolean(process.env.GEMINI_API_KEY) });
     return;
   }
   if (request.method === "POST" && url.pathname === "/api/translate-transcribe") {
