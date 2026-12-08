@@ -1,23 +1,30 @@
-# 韩语实时字幕 POC
+# 韩中实时字幕
 
-桌面浏览器 POC：分享正在播放内容的标签页音频，识别韩语并翻译成简体中文，字幕可显示在独立的画中画浮窗中。
+简洁的韩语 → 简体中文字幕网页。分享 YouTube 标签页音频，在 Chrome / Edge 中查看字幕或打开画中画浮窗。
 
-## 运行
+## 使用
 
-需要 Node.js 18 或更高版本，以及 Gemini API Key。Google AI Studio 支持英国地区。
+1. 从 [Google AI Studio](https://aistudio.google.com/apikey) 创建自己的 Gemini API Key。
+2. 打开网站，在页面输入自己的 Key。
+3. 点击“开始监听”，选择 YouTube 标签页并勾选“分享标签页音频”。
+4. 需要浮窗时点击“字幕浮窗”。
 
-1. 在项目目录复制 `.env.example` 为 `.env`；如果已有 `.env`，直接添加 `GEMINI_API_KEY`。
-2. 运行 `npm start`。
-3. 用最新版 Chrome 或 Edge 打开终端中显示的 `http://127.0.0.1:3000`。
-4. 点击“开始监听”，选择播放韩语内容的浏览器标签页，并勾选“分享标签页音频”。
-5. 点击“打开字幕浮窗”，将浮窗放在视频上方。
+每位访客使用自己的 API Key 和 Google 配额；网站不提供共享 Key。Key 仅保留在当前页面内存，不会发送给或保存到网站服务器；音频和 Key 从浏览器直接发送至 Google Gemini API。免费层有使用限制，提交内容也可能用于改进 Google 产品；额度和条款以 Google 为准。
 
-可在 [Google AI Studio](https://aistudio.google.com/api-keys) 创建 API Key。POC 使用 `gemini-3.5-flash-lite` 在同一个请求中识别韩语并翻译为简体中文。该模型有免费层，但有使用限额；免费层提交的内容可能用于改进 Google 产品。费用、限额及服务条款可能变化。
+## 本地运行
 
-## POC 范围与隐私
+需要 Node.js 18 或更高版本：
 
-- 目前只支持韩语识别 → 简体中文翻译。
-- 最适合桌面 Chrome / Edge；浏览器会要求用户主动选择要分享的标签页。
-- 字幕每约 5 秒更新一次，识别/翻译延迟取决于网络和服务商。
-- 音频会发送到 Google Gemini API；本应用不保存音频或字幕。免费层可能将提交内容用于改进产品，详见 Google AI Studio 条款。
-- 这是本地运行的 POC，不是可安装的手机应用，也不能监听未授权的系统音频。
+```powershell
+npm start
+```
+
+使用 Chrome / Edge 打开 `http://127.0.0.1:3000`。
+
+## 部署
+
+仓库通过 GitHub Pages 自动发布 `public/` 目录。推送到 `main` 分支后，GitHub Actions 会部署到：
+
+`https://liuyingyan6.github.io/translator/`
+
+该站点只托管静态文件，没有共享 API Key 或后端 API 账单。

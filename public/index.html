@@ -3,59 +3,41 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <meta name="theme-color" content="#111827">
-    <title>韩语实时字幕</title>
-    <link rel="stylesheet" href="/styles.css">
+    <title>韩中实时字幕</title>
+    <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <main class="app-shell">
+    <main class="app">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="韩语实时字幕首页">
-          <span class="brand-mark">译</span>
-          <span>实时字幕</span>
-        </a>
-        <span class="topbar-note">韩语 <span aria-hidden="true">→</span> 中文</span>
+        <h1>韩语 → 中文</h1>
       </header>
 
-      <section class="hero">
-        <div class="eyebrow"><span class="status-dot" id="status-dot"></span><span id="status">正在检查 API 配置</span></div>
-        <h1>听懂每一句韩语。</h1>
-        <p>分享正在播放视频的浏览器标签页，即可实时查看韩语识别和中文字幕。</p>
+      <section class="setup" aria-label="翻译设置">
+        <label for="api-key">Gemini API Key</label>
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴你自己的 API Key">
         <div class="controls">
-          <button class="button button-primary" id="start-button" type="button" disabled>
-            <span class="play-icon" aria-hidden="true">▶</span>
-            开始监听
-          </button>
-          <button class="button button-secondary" id="stop-button" type="button" disabled>停止</button>
-          <button class="button button-secondary" id="float-button" type="button">打开字幕浮窗</button>
+          <button class="primary" id="start-button" type="button" disabled>开始监听</button>
+          <button id="stop-button" type="button" disabled>停止</button>
+          <button id="float-button" type="button">字幕浮窗</button>
         </div>
-        <p class="hint">建议使用 Chrome / Edge。分享时选择视频标签页，并勾选“分享标签页音频”。</p>
+        <p class="status" role="status"><span class="status-dot" id="status-dot"></span><span id="status">请粘贴 Gemini API Key</span></p>
       </section>
 
       <section class="captions" aria-label="实时翻译字幕">
         <div class="captions-heading">
-          <div>
-            <span class="section-label">LIVE CAPTIONS</span>
-            <h2>实时字幕</h2>
-          </div>
+          <strong>实时字幕</strong>
           <button class="text-button" id="clear-button" type="button">清空</button>
         </div>
         <div class="caption-list" id="caption-list" aria-live="polite">
-          <div class="empty-state" id="empty-state">
-            <span class="empty-icon" aria-hidden="true">◉</span>
-            <strong>字幕会显示在这里</strong>
-            <span>开始监听后，选择一个正在播放韩语的浏览器标签页。</span>
-          </div>
+          <p class="empty-state" id="empty-state">字幕会显示在这里</p>
         </div>
       </section>
 
-      <aside class="notice">
-        <span class="notice-icon" aria-hidden="true">i</span>
-        <p>音频会发送至 Google Gemini API 进行识别和翻译。免费层数据可能用于改进 Google 产品，请勿分享含敏感信息的音频。</p>
-      </aside>
-      <footer>POC · 音频仅用于实时处理，不会由本应用保存</footer>
+      <p class="privacy">音频和 API Key 从浏览器直接发送至 Google，不经过本站服务器。免费层使用限制及数据条款以 Google 为准。</p>
+      <p class="key-help"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">获取 Gemini API Key</a></p>
     </main>
-
-    <script src="/app.js" defer></script>
+    <script src="app.js" defer></script>
   </body>
 </html>

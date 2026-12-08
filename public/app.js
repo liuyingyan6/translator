@@ -2,10 +2,12 @@ const startButton = document.querySelector("#start-button");
 const stopButton = document.querySelector("#stop-button");
 const floatButton = document.querySelector("#float-button");
 const clearButton = document.querySelector("#clear-button");
+const apiKeyInput = document.querySelector("#api-key");
 const statusLabel = document.querySelector("#status");
 const statusDot = document.querySelector("#status-dot");
 const captionList = document.querySelector("#caption-list");
 const emptyState = document.querySelector("#empty-state");
+const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
 let capturing = false;
 let displayStream;
@@ -50,20 +52,62 @@ async function processAudio(blob) {
   if (blob.size === 0) return;
   try {
     const wavBlob = await convertToWav(blob);
-    const response = await fetch("/api/translate-transcribe", {
+    const audioData = await blobToBase64(wavBlob);
+    const response = await fetch(geminiUrl, {
       method: "POST",
-      headers: { "Content-Type": "audio/wav" },
-      body: wavBlob,
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKeyInput.value.trim(),
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            {
+              text: "Listen to this short audio segment. Transcribe the Korean speech accurately and translate it into natural Simplified Chinese. Return only a JSON object with string fields transcript and translation. If there is no intelligible Korean speech, return empty strings for both fields.",
+            },
+            { inlineData: { mimeType: "audio/wav", data: audioData } },
+          ],
+        }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              transcript: { type: "STRING" },
+              translation: { type: "STRING" },
+            },
+            required: ["transcript", "translation"],
+          },
+        },
+      }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
-    if (result.transcript && result.translation) {
-      addCaption(result.transcript, result.translation);
+    if (!response.ok) throw new Error(result.error?.message || `Gemini request failed (${response.status}).`);
+    const generatedText = result.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text || "")
+      .join("")
+      .trim();
+    if (!generatedText) throw new Error("Gemini returned no transcription.");
+    const captions = JSON.parse(generatedText);
+    if (typeof captions.transcript !== "string" || typeof captions.translation !== "string") {
+      throw new Error("Gemini returned captions in an unexpected format.");
+    }
+    if (captions.transcript && captions.translation) {
+      addCaption(captions.transcript.trim(), captions.translation.trim());
     }
     if (capturing) setStatus("正在监听 · 韩语 → 中文", "active");
   } catch (error) {
     setStatus(error.message, "error");
   }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(reader.error || new Error("无法读取音频片段。"));
+    reader.readAsDataURL(blob);
+  });
 }
 
 async function convertToWav(blob) {
@@ -133,6 +177,11 @@ function beginSegment() {
 }
 
 async function startCapture() {
+  if (!apiKeyInput.value.trim()) {
+    setStatus("请先粘贴 Gemini API Key", "error");
+    apiKeyInput.focus();
+    return;
+  }
   startButton.disabled = true;
   setStatus("请在浏览器窗口中选择要分享的标签页", "");
   try {
@@ -155,6 +204,10 @@ async function startCapture() {
     beginSegment();
   } catch (error) {
     capturing = false;
+    displayStream?.getTracks().forEach((track) => track.stop());
+    audioStream?.getTracks().forEach((track) => track.stop());
+    displayStream = undefined;
+    audioStream = undefined;
     startButton.disabled = false;
     stopButton.disabled = true;
     setStatus(error.message, "error");
@@ -170,7 +223,8 @@ function stopCapture() {
   displayStream = undefined;
   audioStream = undefined;
   recorder = undefined;
-  startButton.disabled = false;
+  apiKeyInput.disabled = false;
+  startButton.disabled = !apiKeyInput.value.trim();
   stopButton.disabled = true;
   if (statusDot.classList.contains("active")) setStatus("监听已停止", "ready");
 }
@@ -237,20 +291,14 @@ async function openFloatingWindow() {
 startButton.addEventListener("click", startCapture);
 stopButton.addEventListener("click", stopCapture);
 floatButton.addEventListener("click", openFloatingWindow);
+apiKeyInput.addEventListener("input", () => {
+  if (!capturing) startButton.disabled = !apiKeyInput.value.trim();
+  if (!capturing) {
+    setStatus(apiKeyInput.value.trim() ? "API Key 已填写" : "请粘贴 Gemini API Key", apiKeyInput.value.trim() ? "ready" : "");
+  }
+});
 clearButton.addEventListener("click", () => {
   captionList.replaceChildren(emptyState);
   emptyState.hidden = false;
   updateFloatingCaptions();
 });
-
-fetch("/api/config")
-  .then((response) => response.json())
-  .then(({ configured }) => {
-    if (configured) {
-      startButton.disabled = false;
-      setStatus("API 已就绪，可以开始监听", "ready");
-    } else {
-      setStatus("请先配置 Gemini API Key（见 README）", "error");
-    }
-  })
-  .catch((error) => setStatus(`无法连接本地服务：${error.message}`, "error"));
